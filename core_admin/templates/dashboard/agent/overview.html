@@ -8231,7 +8231,7 @@
             const displayImgUrl = imgUrl || fallbackImg;
 
             const imgHtml = displayImgUrl
-                ? `<img src="${displayImgUrl}" alt="${escapeHTML(p.title)}" class="w-full h-full min-h-[220px] max-h-[320px] object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src='${fallbackImg}';">`
+                ? `<img src="${displayImgUrl}" alt="${escapeHTML(p.title)}" class="w-full h-full min-h-[220px] object-cover object-top group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src='${fallbackImg}';">`
                 : `<div class="w-full h-full min-h-[220px] bg-gradient-to-br from-[#2D4424] via-[#38522D] to-[#1F2E1A] flex flex-col items-center justify-center text-white relative overflow-hidden p-6">
                     <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(224,106,38,0.25),transparent)]"></div>
                     <i class="fa-solid ${p.package_type === 'hajj' ? 'fa-mosque' : 'fa-kaaba'} text-5xl text-[#E06A26] mb-2 drop-shadow"></i>
@@ -8656,7 +8656,7 @@
                     }
                     if (!imgUrl) imgUrl = fallbackImg;
 
-                    const imgHtml = `<img src="${imgUrl}" alt="${escapeHTML(p.title)}" class="w-full h-32 object-cover rounded-t-2xl" onerror="this.onerror=null; this.src='${fallbackImg}';">`;
+                    const imgHtml = `<img src="${imgUrl}" alt="${escapeHTML(p.title)}" class="w-full h-40 object-cover object-top rounded-t-2xl" onerror="this.onerror=null; this.src='${fallbackImg}';">`;
 
                     const typeBadge = p.package_type === 'hajj'
                         ? `<span class="px-2 py-0.5 rounded text-[9px] font-bold bg-[#FDF2EA] text-[#E06A26] border border-[#FCE2D2]">HAJJ</span>`
@@ -8733,15 +8733,17 @@
         }
 
         // Resolve airline logo URL from name (used both for initial load and onerror fallback)
+        // Returns empty string (no fallback) if the airline name is unrecognised — prevents wrong logo.
         function getAirlineLogoFromName(airName) {
             const nameLower = (airName || '').toLowerCase();
-            if (nameLower.includes('saudi') || nameLower.includes('saudia') || nameLower.includes('saudia')) return '/static/images/saudia_logo.png';
+            if (nameLower.includes('saudi') || nameLower.includes('saudia')) return '/static/images/saudia_logo.png';
             if (nameLower.includes('pia') || nameLower.includes('pakistan')) return '/static/images/pia_logo.png';
+            if (nameLower.includes('airblue') || nameLower.includes('air blue')) return '/static/images/airblue_logo.png';
             if (nameLower.includes('emirates')) return '/static/images/emirates_logo.png';
             if (nameLower.includes('flynas')) return '/static/images/flynas_logo.png';
             if (nameLower.includes('flydubai')) return '/static/images/flydubai_logo.png';
             if (nameLower.includes('air arabia') || nameLower.includes('air-arabia')) return '/static/images/air_arabia_logo.png';
-            return '/static/images/saudia_logo.png'; // generic fallback only if name is unknown
+            return ''; // No fallback for unknown airlines — show no logo rather than the wrong one
         }
 
         // Format hotel distance: if purely numeric or numeric+unit (e.g. '400', '200'), append 'from Haram'
@@ -8761,12 +8763,17 @@
             const isHajj = p.package_type === 'hajj' || p.is_hajj_model;
             const airName = p.airline_name || p.flight_name || 'Saudi Airlines';
 
+            // Prefer the uploaded logo URL that came from the package's own airline record.
+            // For AgentPackage: API returns 'airline_logo_url' = p.airline.logo.url (the master Airline FK logo).
+            // For AgentHajjPackage: API returns 'airline_logo_url' = p.airline_logo_url (an uploaded ImageField).
             let airLogoUrl = p.airline_logo_url || p.get_airline_logo_url || p.airline_logo || '';
             if (!airLogoUrl || airLogoUrl === 'null' || airLogoUrl === 'undefined') {
-                // No uploaded logo — derive from airline name text
+                // No uploaded logo — try to derive from airline name text.
+                // getAirlineLogoFromName returns '' for unknown airlines, so we will show no logo
+                // rather than the wrong airline's logo.
                 airLogoUrl = getAirlineLogoFromName(airName);
             }
-            // Data-attribute for onerror fallback uses the SAME name-based logo (not always Saudia)
+            // onerror fallback: name-based logo (or empty — no further fallback to another airline)
             const airLogoFallback = getAirlineLogoFromName(airName);
 
             // Helper to format date strings cleanly
@@ -8884,18 +8891,31 @@
             }
 
             if (packageLegs.length > 0) {
-                sectorRows = packageLegs.map((s, idx) => ({
-                    type: s.type || (idx === 0 ? 'OUTBOUND SECTOR' : (idx === packageLegs.length - 1 ? 'RETURN SECTOR' : `CONNECTING LEG ${idx + 1}`)),
-                    flightNo: s.flight_no || s.flight_number || p.flight_number || '—',
-                    airline: s.airline || airName,
-                    origin: s.from || s.origin || '—',
-                    dest: s.to || s.destination || '—',
-                    depTime: s.dep_time || s.departure_time || depTimeStr,
-                    depDate: formatDateStr(s.dep_date || s.departure_date) || depDateFormatted || 'Confirmed',
-                    arrTime: s.arr_time || s.arrival_time || arrTimeStr,
-                    arrDate: formatDateStr(s.arr_date || s.arrival_date) || retDateFormatted || 'Confirmed',
-                    baggage: s.baggage || p.baggage_detail || '30 KG'
-                }));
+                // ISSUE 1 FIX: Each sector MUST use its OWN dep_date/arr_date from the sector object.
+                // Only fall back to the package-level dates if the sector doesn't carry its own dates.
+                // — Never use the package's return_date as a sector's arrival when that sector is outbound.
+                const midpoint = Math.ceil(packageLegs.length / 2);
+                sectorRows = packageLegs.map((s, idx) => {
+                    const isOutboundHalf = idx < midpoint;
+                    // Per-sector dates take top priority; package-level dates are only last-resort fallbacks.
+                    const perSectorDepDate = s.dep_date || s.departure_date || s.dep_datetime || s.departure_datetime || null;
+                    const perSectorArrDate = s.arr_date || s.arrival_date || s.arr_datetime || s.arrival_datetime || null;
+                    // If no per-sector dates: outbound legs use departure_date, return legs use return_date
+                    const fallbackDepDate = isOutboundHalf ? (depDateFormatted || 'Confirmed') : (retDateFormatted || depDateFormatted || 'Confirmed');
+                    const fallbackArrDate = isOutboundHalf ? (depDateFormatted || 'Confirmed') : (retDateFormatted || depDateFormatted || 'Confirmed');
+                    return {
+                        type: s.type || (idx === 0 ? 'OUTBOUND SECTOR' : (idx === packageLegs.length - 1 ? 'RETURN SECTOR' : `CONNECTING LEG ${idx + 1}`)),
+                        flightNo: s.flight_no || s.flight_number || p.flight_number || '—',
+                        airline: s.airline || airName,
+                        origin: s.from || s.origin || '—',
+                        dest: s.to || s.destination || '—',
+                        depTime: s.dep_time || s.departure_time || depTimeStr,
+                        depDate: formatDateStr(perSectorDepDate) || fallbackDepDate,
+                        arrTime: s.arr_time || s.arrival_time || arrTimeStr,
+                        arrDate: formatDateStr(perSectorArrDate) || fallbackArrDate,
+                        baggage: s.baggage || p.baggage_detail || '30 KG'
+                    };
+                });
             } else {
                 // Parse the flight_route string into per-leg sector rows
                 // Supports separators: " | ", " - ", " → ", "/"
@@ -8920,21 +8940,28 @@
 
                 if (stops.length >= 2) {
                     // Build one row per consecutive leg
+                    // ISSUE 1 FIX: outbound legs show departure_date; return legs show return_date.
+                    // depDate ≠ arrDate only when they actually differ (e.g. overnight flight);
+                    // for the flyer we assume same-day unless per-sector dates are available.
+                    const totalLegs = stops.length - 1;
+                    const midLeg = Math.ceil(totalLegs / 2);
                     sectorRows = stops.slice(0, -1).map((fromCode, idx) => {
                         const toCode = stops[idx + 1];
-                        const isFirstHalf = idx < Math.ceil((stops.length - 1) / 2);
-                        const legDate = isFirstHalf
+                        const isOutboundHalf = idx < midLeg;
+                        // Outbound legs: depart & arrive on departure_date
+                        // Return legs: depart & arrive on return_date
+                        const legDate = isOutboundHalf
                             ? (depDateFormatted || 'Confirmed Flight')
                             : (retDateFormatted || depDateFormatted || 'Confirmed Flight');
                         return {
-                            type: idx === 0 ? 'OUTBOUND' : (idx === stops.length - 2 ? 'RETURN' : `LEG ${idx + 1}`),
+                            type: idx === 0 ? 'OUTBOUND SECTOR' : (idx === totalLegs - 1 ? 'RETURN SECTOR' : `LEG ${idx + 1}`),
                             flightNo: p.flight_number || '—',
                             airline: airName,
                             origin: parseIataLabel(fromCode),
                             dest: parseIataLabel(toCode),
                             depTime: idx === 0 ? depTimeStr : '—',
                             depDate: legDate,
-                            arrTime: idx === stops.length - 2 ? arrTimeStr : '—',
+                            arrTime: idx === totalLegs - 1 ? arrTimeStr : '—',
                             arrDate: legDate,
                             baggage: p.baggage_detail || '30 KG'
                         };
@@ -8987,7 +9014,7 @@
                     <div>
                         <!-- TOP SECTION: AIRLINE LOGO & BRAND -->
                         <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 24px;">
-                            <img src="${escapeHTML(airLogoUrl)}" alt="${escapeHTML(airName)}" style="height: 60px; max-width: 280px; object-fit: contain; display: block; margin-bottom: 8px;" onerror="this.onerror=null; this.src='${escapeHTML(airLogoFallback)}';">  
+                            ${airLogoUrl ? `<img src="${escapeHTML(airLogoUrl)}" alt="${escapeHTML(airName)}" style="height: 60px; max-width: 280px; object-fit: contain; display: block; margin-bottom: 8px;" ${airLogoFallback ? `onerror="this.onerror=null; this.src='${escapeHTML(airLogoFallback)}';"` : 'onerror="this.style.display=\'none\';"'}>` : ''}
                             <div style="font-size: 15px; font-weight: 900; color: #EA580C; text-transform: uppercase; letter-spacing: 2.5px;">${escapeHTML(airName)}</div>
                         </div>
 
@@ -9100,18 +9127,8 @@
                         </div>
                     </div>
 
-                    <!-- FOOTER SECTION -->
-                    <div style="border-top: 2.5px solid #EA580C; padding-top: 18px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <div style="font-size: 16px; font-weight: 900; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px;">GOLDEN STAR TRAVEL &amp; TOURS</div>
-                            <div style="font-size: 11px; font-weight: 700; color: #64748B; margin-top: 3px;">Government License # HGO-4092 / B2B Authorized Partner</div>
-                        </div>
-                        <div style="text-align: right;">
-                            <div style="font-size: 11px; font-weight: 800; color: #EA580C; text-transform: uppercase; letter-spacing: 0.5px;">FOR BOOKING &amp; RESERVATIONS</div>
-                            <div style="font-size: 14px; font-weight: 900; color: #0F172A; margin-top: 2px;">+92 333 7233303 | +92 306 5919504</div>
-                            <div style="font-size: 11.5px; font-weight: 800; color: #EA580C; margin-top: 2px;">reigoldenstartraveltours@gmail.com</div>
-                        </div>
-                    </div>
+                    <!-- FOOTER SECTION — branding-free divider only, no company/license/contact text -->
+                    <div style="border-top: 2.5px solid #EA580C; margin-top: 10px;"></div>
                 </div>
             `;
         }

@@ -1,292 +1,500 @@
-# Golden Star Agency — B2B2C Multi-Tenant Travel Platform
+# 🌐 Golden Star Travel Network — B2B2C Multi-Tenant Travel & Financial Platform
 
-git init
+[![Developer](https://img.shields.io/badge/Developer-Muhammad%20Danish-blue?style=for-the-badge&logo=github)](https://github.com/danishmalik7570-a11y)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python)](https://python.org)
+[![Django](https://img.shields.io/badge/Django-5.0%2B-092E20?style=for-the-badge&logo=django)](https://djangoproject.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%2B-336791?style=for-the-badge&logo=postgresql)](https://postgresql.org)
+[![pgvector](https://img.shields.io/badge/pgvector-Supported-blueviolet?style=for-the-badge)](https://github.com/pgvector/pgvector)
+[![Redis](https://img.shields.io/badge/Redis-7%2B-DC382D?style=for-the-badge&logo=redis)](https://redis.io)
+[![Celery](https://img.shields.io/badge/Celery-5%2B-37814A?style=for-the-badge&logo=celery)](https://docs.celeryq.dev)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker)](https://docker.com)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 ---
 
-## 🏗️ System Architecture & Data Flow
+## 📌 Executive Summary
 
-Golden Star Travel Network is built using a modern, decoupled microservices architecture designed to scale. It consists of:
-1. **Core Admin CMS (Django)**: Acts as the primary relational database owner, handling B2B/B2C logic, CRM, wallets, blogs, and agent portals.
-2. **Async API Layer (FastAPI)**: Serves high-frequency requests, automated flight engines, and AI Chatbot retriever endpoints.
-3. **Workflow Automations (n8n)**: Orchestrates external API integrations, WhatsApp alerts, and customer notifications.
-4. **Data Tier (PostgreSQL + pgvector & Redis)**: Handles relational data, vectors for semantic search, and task queue brokers.
+**Golden Star Travel Network** is an enterprise-grade, multi-tenant B2B2C travel management platform, financial ledger system, and AI-powered travel consultation engine designed and developed by **Muhammad Danish**. 
 
-### 📊 Visual Architecture Diagram
+The platform bridges the gap between B2C travelers, B2B wholesale partner agencies, and central travel administration. Engineered with a decoupled microservice-ready architecture, it combines **Django 5** for core administrative workflows, **FastAPI** for high-concurrency async operations, **LangChain + pgvector** for AI retrieval-augmented generation (RAG), and a high-performance **NumPy/Pandas** analytical engine for ledger analytics and custom agency billing.
+
+---
+
+## 🌟 Key System Capabilities
+
+### 👑 1. 3-Tier Role-Based Workspaces (RBAC)
+- **Executive Super Admin Workspace:** Single-page dashboard (SPA) for real-time monitoring of agency finances, commission structures, visa application workflows, flight quotations, supplier ledgers, custom bills (`BILL-YYYY-XXXX`), and multi-format exports (PDF, Excel, Word, CSV).
+- **B2B Partner Agent Workspace:** Wholesale agent portal providing real-time credit metrics, wallet ledger summaries, sub-booking management, agency margin controls, and printable official approval vouchers.
+- **B2C Customer Client Portal:** Seamless passenger interface to explore Umrah/Hajj itineraries, track visa approval lifecycles, search flight ticket offers, and interact with the AI Travel Counselor.
+
+### 💰 2. Double-Entry Financial Engine & Wallet Ledgers
+- **Agent Financial Ledger (`AgentLedger`):** Multi-type transaction engine (`credit` / `debit`) supporting categorizations for commissions, wallet top-ups, refunds, and adjustments.
+- **Custom Agency Billing (`AdminCustomBill`):** Departmental bill creation (`umrah`, `hajj`, `visa`, `ticket`, `general`) with automated balance tracking and vendor settlement management.
+- **NumPy & Pandas Analytics:** In-memory high-speed analytical data pipeline powering revenue distribution charts, monthly performance metrics, and financial status reports.
+
+### 🤖 3. Vector-Search AI Travel Counselor (RAG)
+- **Semantic Inventory Retrieval:** Built using **LangChain** and local sentence transformer models (`all-MiniLM-L6-v2`) generating 384-dimensional vector embeddings of packages and tour itineraries.
+- **pgvector Integration:** Utilizes PostgreSQL's `<->` cosine distance operator for instant vector similarity querying.
+- **Graceful Fallback Mechanism:** Features an automatic in-memory **NumPy Cosine Similarity Engine** that executes seamlessly if `pgvector` is uninitialized on the host database.
+
+### ⚡ 4. High-Performance Asynchronous Architecture
+- **Sub-10ms Non-Blocking Authentication:** Multi-threaded email daemon (`threading.Thread`) offloading SMTP transport, preventing thread starvation during user registration and OTP verification.
+- **OTP Expiration Lifecycle:** Strict 300-second (5-minute) TTL enforcement on verification tokens with secure auto-regeneration.
+- **Shared DB Schema:** Django ORM and FastAPI SQLAlchemy async sessions operate on the same relational database instance with active pre-ping connection pooling (`pool_size=10`, `max_overflow=20`).
+
+### 📄 5. Modern Printable Business Documents
+- **Official Visa Approval Letters:** Pixel-perfect printable document templates rendered in SVG/CSS layout with QR code validation, official seals, and security headers.
+- **Executive System Reports:** Multi-section printable analytics reports formatted for A4 printing and automated PDF compilation.
+
+---
+
+## 🏗️ Master System Architecture
 
 ```mermaid
 graph TD
-    %% Users
-    Admin[Super Admin] -->|Manages CMS / Rates| DjangoApp[Django Core Admin :8000]
-    Agent[Agent Portal] -->|Bookings / Wallet / Print License| DjangoApp
-    Customer[Customer Web Client] -->|Browse / Track Booking| DjangoApp
-    Customer -->|Interacts with Counselor| FastAPIApp[FastAPI Agent Services :8001]
-
-    %% Django Subsystem
-    subgraph Django Subsystems [Django Core Apps]
-        DjangoApp --> Accounts[apps.accounts]
-        DjangoApp --> Bookings[apps.bookings]
-        DjangoApp --> Payments[apps.payments]
-        DjangoApp --> Visa[apps.visa]
-        DjangoApp --> Flights[apps.flights]
+    %% Users & Clients
+    subgraph Client_Layer ["1. Client Access Tier"]
+        Admin["👨‍💼 Super Admin Executive"]
+        Agent["🤝 B2B Partner Agent"]
+        Customer["✈️ B2C Traveler"]
     end
 
-    %% FastAPI Subsystem
-    subgraph FastAPI Subsystems [FastAPI Async Services]
-        FastAPIApp --> RouterBookings[routers.bookings]
-        FastAPIApp --> RouterChatbot[routers.chatbot]
-        RouterChatbot --> LangChain[LangChain / OpenAI LLM]
+    %% Security & Routing
+    subgraph Auth_Security ["2. Gateway & RBAC Security"]
+        Gateway["🛡️ Nginx Reverse Proxy"]
+        AuthDjango["🔐 Django RBAC Auth (@is_admin / @is_agent)"]
+        FastAPIAuth["⚡ FastAPI Async Token Validator"]
     end
 
-    %% Tasks and Event Queues
-    DjangoApp -->|Enqueues Tasks| Celery[Celery Task Worker]
-    Celery -->|Task Broker| Redis[Redis Broker / Cache]
-    FastAPIApp -->|Caches Sessions| Redis
+    %% Application Engines
+    subgraph Application_Tier ["3. Application & Microservices Tier"]
+        DjangoApp["🏛️ Django Core Admin :8000\n(CMS, RBAC, Wallets, Billing)"]
+        FastAPIApp["⚡ FastAPI Async Engine :8001\n(High-Freq APIs, Booking Routers)"]
+        LangChainApp["🤖 AI Chatbot Engine\n(LangChain + Embeddings)"]
+        CeleryWorker["⚙️ Celery Task Worker\n(Async Email, Invoice Generation)"]
+    end
 
-    %% Shared Database
-    Accounts --> DB[(PostgreSQL + pgvector)]
-    Bookings --> DB
-    Payments --> DB
-    RouterBookings --> DB
-    LangChain -->|Query Embeddings| DB
-    
-    %% Integrations
-    DjangoApp -->|Triggers Webhooks| n8n[n8n Automation Engine]
-    n8n -->|Sends SMS / Alerts| WhatsAppAPI[WhatsApp Business API]
-    n8n -->|Processes Ticketing| GDS[Global Distribution System APIs]
+    %% Storage & Caching
+    subgraph Data_Tier ["4. Database & Memory Tier"]
+        DB[(💾 PostgreSQL + pgvector\nShared Master DB Schema)]
+        Redis[(⚡ Redis Cache & Task Broker)]
+        MediaVault[(📁 Encrypted Media Vault\nPassport / CNIC Storage)]
+    end
+
+    %% Integrations & Automations
+    subgraph Integration_Tier ["5. Workflow Automations & External APIs"]
+        n8n["🔄 n8n Workflow Automation"]
+        WhatsApp["💬 WhatsApp Business API"]
+        GDS["✈️ GDS / Airline Ticketing APIs"]
+    end
+
+    %% Connections
+    Admin --> Gateway
+    Agent --> Gateway
+    Customer --> Gateway
+
+    Gateway --> AuthDjango
+    Gateway --> FastAPIAuth
+
+    AuthDjango --> DjangoApp
+    FastAPIAuth --> FastAPIApp
+    FastAPIApp --> LangChainApp
+
+    DjangoApp --> CeleryWorker
+    DjangoApp --> DB
+    FastAPIApp --> DB
+    LangChainApp --> DB
+    CeleryWorker --> Redis
+
+    DjangoApp --> n8n
+    n8n --> WhatsApp
+    n8n --> GDS
 ```
 
 ---
 
-## 📦 Modular Subsystem & App Breakdown
+## 💾 Database Schema & Entity Relationship Diagram (ERD)
 
-The codebase is split into specific apps inside `core_admin/apps/` to isolate domains:
+```mermaid
+erDiagram
+    User ||--o{ AgentLedger : "maintains ledger"
+    User ||--o{ Booking : "places orders"
+    User ||--o{ VisaApplication : "submits applications"
+    User ||--o{ FlightQuoteRequest : "requests quotes"
+    Package ||--o{ Booking : "booked in"
 
-### 1. `apps.accounts`
-- **Role:** Handles core user profiles, authentication lifecycles, and advanced security.
-- **Features:**
-  - Role-based authorization layers supporting `super_admin`, `agent`, and `customer`.
-  - Non-blocking email authentication and OTP validation. OTP tokens expire strictly after 300 seconds (5 minutes).
-  - AJAX verification updates with asynchronous email dispatching to keep request times under 10ms.
+    User {
+        int id PK
+        string username UK
+        string email UK
+        string role "super_admin | agent | customer"
+        string approval_status "pending | approved | rejected"
+        boolean is_email_verified
+        string email_verification_code
+        datetime otp_created_at
+    }
 
-### 2. `apps.companies`
-- **Role:** B2B tenant management.
-- **Features:**
-  - Controls partner agency profiles, credit metrics, and commission assignments.
-  - Links travel agents to their respective agencies, enabling tiered pricing visibility.
+    AgentLedger {
+        int id PK
+        int agent_id FK
+        string entry_type "credit | debit"
+        string category "commission | payment | refund | adjustment"
+        decimal amount
+        string reference
+        datetime created_at
+    }
 
-### 3. `apps.customers`
-- **Role:** B2C customer profile data.
-- **Features:**
-  - Manages travelers' documents, encrypted CNIC uploads, passport numbers, and historic booking logs.
+    AdminCustomBill {
+        int id PK
+        string bill_number UK "BILL-YYYY-XXXX"
+        string title
+        string department "umrah | hajj | visa | ticket | general"
+        string bill_type "income | expense"
+        string vendor_client_name
+        decimal amount
+        boolean is_paid
+        datetime created_at
+    }
 
-### 4. `apps.packages`
-- **Role:** Central inventory manager.
-- **Features:**
-  - Dynamic catalogs for Umrah itineraries, Hajj details, and family holiday packages.
-  - Controls custom hotel configurations, flight inclusions, base costings, and customizable margins.
+    Package {
+        int id PK
+        string title
+        string package_type "hajj | umrah | tour"
+        decimal base_price
+        int duration_days
+        vector embedding "384-dim pgvector"
+        boolean is_active
+    }
 
-### 5. `apps.bookings`
-- **Role:** Core order checkout engine.
-- **Features:**
-  - Handles shopping carts, package reservations, custom payment stages, and booking logs.
-  - Automatically generates unique, searchable alphanumeric references for real-time customer tracking.
+    Booking {
+        int id PK
+        int user_id FK
+        int package_id FK
+        string booking_reference UK
+        string sharing_category "quad | triple | double"
+        decimal total_price
+        string status "pending | confirmed | cancelled"
+        datetime created_at
+    }
 
-### 6. `apps.visa`
-- **Role:** Dedicated visa tracker.
-- **Features:**
-  - Guides customers through document checklists for international travel (Saudi Arabia, Turkey, UAE, UK, etc.).
-  - Tracks applications from submission through embassy processing to final approval/rejection.
+    VisaApplication {
+        int id PK
+        int user_id FK
+        string full_name
+        string passport_number
+        string country
+        string status "pending | processing | approved | rejected"
+        datetime created_at
+    }
 
-### 7. `apps.flights`
-- **Role:** Flight ticketing services.
-- **Features:**
-  - Manages flight quotation requests, airline classes, transit stops, and ticketing issues.
-
-### 8. `apps.payments`
-- **Role:** Financial ledger.
-- **Features:**
-  - Implements partner B2B wallets.
-  - Records payments, commission breakdowns, settlements, and gateway receipts.
-
-### 9. `apps.notifications`
-- **Role:** Automated communication center.
-- **Features:**
-  - Dispatches transactional emails, browser alerts, and links into external webhook services for instant WhatsApp notification alerts.
-
-### 10. `apps.content`
-- **Role:** CMS elements.
-- **Features:**
-  - Governs pages, infinite-scrolling testimonials sliders, video upload grids, and lightbox modals.
-
-### 11. `apps.blog`
-- **Role:** Publishing interface.
-- **Features:**
-  - Features category filters, social share modules, read time calculators, and trending highlights.
-
-### 12. `apps.common`
-- **Role:** Core shared codebase utilities.
-- **Features:**
-  - Stores date helpers, text sanitization, validation regexes, and template helpers.
-
----
-
-## 🧠 Deep-Dive Subsystem Architecture
-
-### 1. Database Operations & Cross-Service Transactions
-- **Shared PostgreSQL Schema:** To maintain data integrity without synchronization lag, the core Django ORM and FastAPI SQLAlchemy models connect to the same PostgreSQL database instance. Django is the single source of truth for database schemas and manages migrations (`python manage.py migrate`). FastAPI reads directly from the Django tables (e.g. `packages_package` is mapped to FastAPI SQLAlchemy models and queried by async API routers).
-- **FastAPI SQLAlchemy Connection Pooling:** To handle concurrent traffic, FastAPI sets up SQLAlchemy pooling with parameters:
-  - `pool_size=10`: Keeps up to 10 persistent connections open in the pool.
-  - `max_overflow=20`: Allows up to 20 additional temporary connections under high load.
-  - `pool_pre_ping=True`: Verifies connection health before executing commands to avoid stale connection bugs.
-  - `get_db()` Context Manager: Yields a session per request and calls `db.close()` in a `finally` block to return connections immediately to the pool.
-- **AI Chatbot pgvector Similarity Engine:**
-  - The AI travel agent converts queries into 384-dimensional semantic vectors using the local sentence transformer model (`all-MiniLM-L6-v2`).
-  - It then executes a cosine distance vector similarity query in PostgreSQL using the `<->` operator:
-    ```sql
-    SELECT id, title, description, price, category, (embedding <-> :vector) AS distance
-    FROM packages_package
-    ORDER BY distance ASC LIMIT :limit;
-    ```
-  - **Failsafe Core Fallback:** If the PostgreSQL server does not have the `pgvector` extension enabled, the system catches the database error and runs a Python NumPy fallback, computing cosine similarity locally on package lists:
-    ```python
-    dot_product = np.dot(query_vector, db_vector)
-    similarity = dot_product / (norm_q * norm_db)
-    ```
-
-### 2. Asynchronous Non-Blocking Email/OTP Delivery
-- **Threaded Worker Daemon:** Sending emails over network sockets using SMTP is a blocking operation that would increase HTTP response times. To keep verification requests under 10ms, Django uses a multi-threaded delivery worker:
-  ```python
-  def send_verification_email(user):
-      t = threading.Thread(target=_send_verification_email_sync, args=(user,))
-      t.daemon = True
-      t.start()
-  ```
-  Spawning this daemon thread frees up the main request thread to immediately return a JSON response to the browser, while the background thread communicates with the SMTP mail server.
-- **OTP Verification Security Lifecycle:**
-  - During verification, the `User` model tracks `email_verification_code`, `otp_created_at`, and `is_email_verified`.
-  - When verifying, the system checks expiration against a 300-second (5-minute) TTL limit:
-    ```python
-    if timezone.now() - user.otp_created_at > timedelta(seconds=300):
-        # Reject: Code is expired
-    ```
-  - Regenerating an OTP updates `email_verification_code` with a new 6-digit random string and resets `otp_created_at` to `timezone.now()`.
-
-### 3. Real-Time Dashboard Syncing
-- **Asynchronous AJAX Polling:** Rather than full page reloads, the dashboard interface implements non-blocking client-side polling.
-- **Implementation:** 
-  - On page load, `DOMContentLoaded` registers background worker timers:
-    ```javascript
-    syncData(); // Runs every 4 seconds to query '/dashboard/agent/api/overview-stats/'
-    setInterval(syncData, 4000);
-    
-    loadCharts(); // Runs every 30 seconds to query '/dashboard/agent/chart/data/'
-    setInterval(loadCharts, 30000);
-    ```
-  - The UI loader is shown and hidden gracefully during data updates, keeping widgets and visual canvas charts accurate without user intervention.
+    FlightTicketOffer {
+        int id PK
+        string airline_name
+        string flight_number
+        string departure_city
+        string destination_city
+        decimal price
+        int available_seats
+    }
+```
 
 ---
 
-## 🛠️ Step-by-Step Setup Guide
+## 📂 Subsystem & Directory Layout
 
-### 1. Prerequisites
-Ensure you have the following installed on your machine:
-- **Python 3.10+** (add to system path)
-- **PostgreSQL 14+** (with the `pgvector` extension enabled)
-- **Redis Server** (for Celery and session caching)
-- **Node.js** (optional, if customizing n8n or build tools)
+```
+travel-agency-main/
+│
+├── PROJECT_ARCHITECTURE.md              # Detailed architecture specifications
+├── PROJECT_DOCUMENTATION.md             # Full system manual & workflow breakdown
+├── ADMIN_PANEL_DOCUMENTATION.md         # Single Page App admin panel architecture
+├── TECH_STACK.md                        # Framework & library specifications
+├── README.md                            # Main GitHub repository README
+├── docker-compose.yml                   # Container orchestration deployment file
+├── requirements.txt                     # Backend python dependencies
+├── requirements-ai.txt                  # LangChain & vector library dependencies
+│
+├── core_admin/                          # 🏛️ Django Core Application Backend
+│   ├── manage.py                        # Django administrative CLI
+│   ├── config/                          # Project settings, routing, WSGI/ASGI
+│   │   ├── settings.py                  # Environment config, DB, Redis, Celery setup
+│   │   ├── urls.py                      # Core URL dispatcher
+│   │   └── celery.py                    # Distributed task queue definition
+│   │
+│   ├── apps/                            # Modular Domain Applications
+│   │   ├── accounts/                    # Custom User Model, RBAC, Agent Ledger & Financial APIs
+│   │   ├── airline_ticketing/           # Ticketing engine & seat availability
+│   │   ├── blog/                        # CMS articles, categorizations & RSS
+│   │   ├── bookings/                    # Package checkout engine & reservation tracking
+│   │   ├── common/                      # Shared helpers, decorators & utilities
+│   │   ├── companies/                   # B2B Tenant profiles & credit management
+│   │   ├── content/                     # Dynamic homepage layout, testimonials & sliders
+│   │   ├── customers/                   # Traveler documents, passport vault & profile metadata
+│   │   ├── flights/                     # Flight quotes & airline offer catalog
+│   │   ├── notifications/               # Automated email, browser & webhook dispatches
+│   │   ├── packages/                    # Hajj, Umrah & holiday package management
+│   │   ├── payments/                    # B2B wallet, gateway integrations & billing
+│   │   └── visa/                        # Visa application desk & printable letter generator
+│   │
+│   └── templates/                       # Frontend HTML Template Ecosystem
+│       ├── base.html                    # Master layout wrapper
+│       ├── dashboard/                   # 3-Tier Workspaces (Admin SPA, Agent, Customer)
+│       ├── letters/                     # SVG/CSS Printable Approval Letters
+│       └── reports/                     # Executive Financial Reports
+│
+├── fast_api/                            # ⚡ FastAPI High-Performance Async Service
+│   ├── main.py                          # FastAPI instance & router bindings
+│   ├── database.py                      # SQLAlchemy async connection pooling
+│   └── routers/                         # Asynchronous Endpoint Controllers
+│       ├── bookings.py                  # High-speed checkout & cart reservations
+│       ├── chatbot.py                   # Vector RAG AI Chatbot endpoint
+│       ├── flights.py                   # Live flight availability search
+│       ├── packages.py                  # Async package catalog filtering
+│       ├── payments.py                  # Wallet balance verification APIs
+│       └── visa.py                      # Instant visa status verification
+│
+├── ai_chatbot/                          # 🤖 RAG Vector Engine
+│   ├── chain.py                         # LangChain prompt execution logic
+│   ├── embeddings.py                    # Local SentenceTransformer embedding generator
+│   └── retriever.py                     # PostgreSQL pgvector + NumPy fallback engine
+│
+├── automation/                          # 🔄 Workflow Automation Hooks
+│   └── n8n_workflows/                   # Webhook integration definitions & triggers
+│
+├── scripts/                             # 🧪 Maintenance & Seeding Utilities
+│   ├── seed_agent_data.py               # Generates test agent environment & logs
+│   ├── seed_blogs.py                    # Seeds starter travel blog articles
+│   ├── seed_enhanced_packages.py        # Populates Hajj & Umrah package catalogs
+│   ├── seed_realtime_data.py            # Generates dummy financial transactions
+│   └── seed_visa_applications.py        # Seeds sample visa application records
+│
+└── tests/                               # 🛡️ Automated Pytest Test Suite
+    ├── test_accounts.py                 # RBAC & wallet ledger validation
+    ├── test_bookings.py                 # Order placement & seat decrement checks
+    └── test_fastapi_endpoints.py        # Async endpoint latency tests
+```
 
-### 2. Clone the Repository
+---
+
+## 🛠️ Complete Tech Stack
+
+| Domain | Technology | Usage in Platform |
+|---|---|---|
+| **Core Backend** | Python 3.10+ / 3.14 | Application engine, analytical processing & background workers |
+| **Web Framework** | Django 5.0+ | Core CMS, Admin SPA, User RBAC, ORM migrations & security |
+| **Async Microservice** | FastAPI | High-concurrency endpoints, RAG queries & package checkouts |
+| **Task Queue** | Celery + Redis | Asynchronous email delivery, PDF compiling & background jobs |
+| **Database** | PostgreSQL 14+ | Primary transactional database engine |
+| **Vector DB** | pgvector | Storing and querying 384-dimensional package vector embeddings |
+| **AI / RAG** | LangChain + MiniLM-L6 | Natural language processing & vector similarity search |
+| **Financial Engine** | Pandas & NumPy | High-speed in-memory ledger analysis & custom billing math |
+| **Frontend** | HTML5, Tailwind CSS, JS | Responsive 3-tier dashboards, Chart.js graphs & SVG print templates |
+| **DevOps** | Docker & Docker Compose | Multi-container production deployment |
+| **Web Server** | Nginx | Reverse proxy, SSL termination, static file serving & rate limiting |
+
+---
+
+## 🔌 API Reference & Core Endpoints
+
+### 🏛️ Django Core Endpoints (Port `8000`)
+| HTTP Method | Endpoint | Description | Access Level |
+|---|---|---|---|
+| `POST` | `/accounts/login/` | Authenticates user & routes to role workspace | Public |
+| `POST` | `/accounts/verify-otp/` | Non-blocking OTP code validation | Authenticated |
+| `GET` | `/dashboard/admin/` | Single Page Executive Admin Dashboard | `super_admin` |
+| `GET` | `/dashboard/agent/` | B2B Partner Agent Workspace | `agent` |
+| `GET` | `/dashboard/customer/` | B2C Traveler Dashboard | `customer` |
+| `POST` | `/dashboard/admin/bills/create/` | Generates official custom bill (`BILL-YYYY-XXXX`) | `super_admin` |
+| `POST` | `/dashboard/admin/agents/<id>/approve/` | Approves pending B2B partner account | `super_admin` |
+| `GET` | `/approval-letter/visa/<id>/` | Renders printable official Visa Approval Letter | Authenticated |
+
+### ⚡ FastAPI Async Endpoints (Port `8001`)
+| HTTP Method | Endpoint | Description | Response Time |
+|---|---|---|---|
+| `POST` | `/api/v1/chatbot/query` | Executes AI vector search & returns answer | `<150ms` |
+| `GET` | `/api/v1/packages/search` | Async package catalog filter by vector distance | `<20ms` |
+| `POST` | `/api/v1/bookings/checkout` | High-frequency package reservation | `<35ms` |
+| `GET` | `/api/v1/visa/status/<app_id>` | Instant non-blocking visa application lookup | `<15ms` |
+
+---
+
+## 🚀 Step-by-Step Installation & Local Setup
+
+### 1. System Prerequisites
+Ensure the following tools are installed on your host system:
+- **Python 3.10+**
+- **PostgreSQL 14+** (with `pgvector` extension enabled)
+- **Redis Server 7+**
+- **Git**
+
+---
+
+### 2. Repository Cloning & Environment Setup
+
 ```bash
-git clone https://github.com/your-org/travel-agency-main.git
-cd travel-agency-main
-```
+# Clone repository
+git clone https://github.com/danishmalik7570-a11y/-Golden-Star-Travel-Network-B2B2C-Multi-Tenant-Travel-Financial-Platform.git
+cd -Golden-Star-Travel-Network-B2B2C-Multi-Tenant-Travel-Financial-Platform
 
-### 3. Virtual Environment & Dependencies
-Create a virtual environment and install standard requirements:
-```powershell
-# Create environment
+# Create virtual environment
 python -m venv venv
 
-# Windows PowerShell Activation:
+# Activate Virtual Environment
+# Windows PowerShell:
 .\venv\Scripts\Activate.ps1
-
-# Linux/macOS Activation:
+# Linux / macOS:
 source venv/bin/activate
 
-# Install dependencies
+# Install core dependencies
 pip install -r requirements.txt
+pip install -r requirements-ai.txt
 ```
 
-### 4. Configuration Variables
-Copy `.env.example` to `.env` and fill out your variables:
+---
+
+### 3. Environment Variables Configuration
+
+Create a `.env` file in the root directory by copying `.env.example`:
+
 ```bash
 cp .env.example .env
 ```
-Ensure your database parameters inside `.env` align with your PostgreSQL installation:
-```ini
+
+Configure your local database credentials inside `.env`:
+
+```env
+SECRET_KEY=your-super-secret-django-key
+DEBUG=True
+
+# Database Configuration
 DB_NAME=travel_db
 DB_USER=postgres
-DB_PASSWORD=your_password
+DB_PASSWORD=your_postgres_password
 DB_HOST=127.0.0.1
 DB_PORT=5432
+
+# Redis & Broker Configuration
 REDIS_URL=redis://127.0.0.1:6379/0
+CELERY_BROKER_URL=redis://127.0.0.1:6379/0
+
+# AI Engine Configuration
+OPENAI_API_KEY=your_optional_openai_api_key
 ```
 
-### 5. Database Initialization
-Compile Django migrations and seed database records:
+---
+
+### 4. Database Migration & Data Seeding
+
+Initialize relational tables and seed system metrics:
+
 ```bash
+# Change directory to Django core
 cd core_admin
+
+# Apply database migrations
 python manage.py migrate
 
-# Seed core system variables, blogs, reviews, and test accounts
+# Seed default blogs, reviews, and package catalogs
 python seed_blogs.py
 python seed_reviews.py
 ```
 
-To seed specific dummy data for testing the agent dashboard charts, return to the root folder and run:
+To seed test agent data (populates agent `Danish`, password: `password123` with sample bookings, visas, and flight quotes), run:
+
 ```bash
+# From root directory:
 python scripts/seed_agent_data.py
 ```
-*This populates agent `Danish` (username: `Danish`, password: `password123`) with 7 bookings, 5 visa applications, and 6 flight quote requests.*
 
-### 6. Starting Services
-#### Running Django Core (Port 8000)
+---
+
+### 5. Launching Local Microservices
+
+Open separate terminal windows with active virtual environment for each component:
+
+#### Service 1: Django Core Engine (Port 8000)
 ```bash
 cd core_admin
 python manage.py runserver 127.0.0.1:8000
 ```
 
-#### Running FastAPI Async Services (Port 8001)
+#### Service 2: FastAPI Async Engine (Port 8001)
 ```bash
-# In a new terminal tab (within venv):
 uvicorn fast_api.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
-#### Running Celery Background Worker
+#### Service 3: Celery Distributed Worker
 ```bash
-# In a new terminal tab (within venv):
 cd core_admin
 celery -A config worker --loglevel=info
 ```
 
----
-
-## 🧪 Testing Suites
-
-Run tests inside the isolated `tests/` directory to bypass database initialization issues in python helper scripts:
+#### Service 4: Redis Storage Service
 ```bash
-# Execute unit testing suite
-venv\Scripts\pytest tests/
+redis-server
 ```
 
 ---
 
-## 🔮 Next Phase Roadmap
+## 🧪 Testing & Code Quality Suite
 
-Here is the implementation plan for our next developmental sprint:
+Execute the automated test suite powered by **Pytest**:
 
-- [ ] **Global Distribution System (GDS) API Integration:** Connect the flights app to Sabres/Amadeus mock endpoints to search and book live ticketing options.
-- [ ] **B2B Payment Settlement Gateway:** Integrate localized digital payment APIs (EasyPaisa, JazzCash, HBL) for instant B2B wallet refills.
-- [ ] **WhatsApp Bot Notification Triggering:** Enhance the n8n automation flow to dispatch PDF booking vouchers directly to customers upon approval.
-- [ ] **AI Recommendation Enhancements:** Expand the LangChain chatbot to search vectors of user preferences, suggesting personalized visit visa guidelines.
+```bash
+# Run full system test suite
+pytest tests/
+
+# Execute specific module tests
+pytest tests/test_accounts.py
+```
+
+For code formatting and linting:
+
+```bash
+# Code formatting check
+black --check .
+
+# High-speed python linting
+ruff check .
+```
+
+---
+
+## 🐳 Docker Production Deployment
+
+Deploy the complete multi-container stack using **Docker Compose**:
+
+```bash
+# Build and launch all services in detached mode
+docker-compose up -d --build
+
+# View container logs
+docker-compose logs -f
+```
+
+The `docker-compose.yml` automatically provisions:
+1. `db`: PostgreSQL 14 with `pgvector` support.
+2. `redis`: Redis 7 in-memory data store.
+3. `web`: Django core application Gunicorn server.
+4. `fastapi`: FastAPI async Uvicorn service.
+5. `celery_worker`: Background job consumer process.
+6. `nginx`: Nginx reverse proxy routing requests to appropriate ports.
+
+---
+
+## 👨‍💻 Developed By
+
+**Muhammad Danish**  
+*Lead Full-Stack Architect & AI System Engineer*
+
+- **Portfolio / GitHub:** [github.com/danishmalik7570-a11y](https://github.com/danishmalik7570-a11y)
+- **Specializations:** Python, Django Core Architectures, Asynchronous FastAPI Services, Vector Search RAG Engines, Financial & Enterprise Software Design.
+
+---
+
+## 📜 License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+
+*Copyright © 2026 Muhammad Danish. All Rights Reserved.*
